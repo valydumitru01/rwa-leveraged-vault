@@ -1,0 +1,17 @@
+# Local Postgres for the RWA project.
+#
+# Apply the repo root with Kustomize:
+#
+#   kubectl apply -k .
+#
+# We use Kustomize instead of pasting SQL into this file because Kubernetes
+# manifests cannot directly reference files from your repo. Kustomize reads
+# db/migrations/001_initial.sql locally, builds a ConfigMap, and sends the final
+# Kubernetes objects to the cluster.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  # Keep project resources isolated from the default namespace. This also gives
+  # us a simple cleanup command: kubectl delete namespace rwa.
+  name: rwa

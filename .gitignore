@@ -1,0 +1,10 @@
+/target
+**/target/
+**/node_modules/
+**/dist/
+**/.angular/
+.idea/
+.ai/
+.env
+.env.*
+*.log

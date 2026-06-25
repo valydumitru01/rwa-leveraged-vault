@@ -1,0 +1,24 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rwa-worker
+  namespace: rwa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rwa-worker
+  template:
+    metadata:
+      labels:
+        app: rwa-worker
+    spec:
+      containers:
+        - name: worker
+          image: rwa-worker:local
+          envFrom:
+            - configMapRef:
+                name: ethereum-config
+          env:
+            - name: DATABASE_URL
+              value: postgres://rwa:rwa_dev_password@postgres:5432/rwa_platform

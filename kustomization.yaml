@@ -1,0 +1,32 @@
+# Kustomize builds the final Kubernetes YAML for local development.
+#
+# Use this from the repo root:
+#
+#   kubectl apply -k .
+#
+# We keep this file at the repo root because Kustomize normally refuses to read
+# files outside its own directory. From here, both k8s/postgres.yaml and
+# db/migrations/001_initial.sql are safely inside the kustomization root.
+
+namespace: rwa
+
+resources:
+  - k8s/namespace_rwa.yaml
+  - k8s/postgres.yaml
+  - k8s/api.yaml
+  - k8s/frontend.yaml
+  - k8s/worker.yaml
+  - k8s/anvil.yaml
+
+generatorOptions:
+  # Keep the generated ConfigMap name stable as postgres-init-sql. This is
+  # simpler while learning. In production, hashed ConfigMap names are often
+  # useful because config changes can force pod rollouts.
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: postgres-init-sql
+    files:
+      # This becomes the file mounted inside the Postgres container at:
+      # /docker-entrypoint-initdb.d/001_initial.sql
+      - 001_initial.sql=db/migrations/001_initial.sql

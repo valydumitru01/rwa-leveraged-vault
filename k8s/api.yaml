@@ -1,0 +1,53 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rwa-api
+  namespace: rwa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rwa-api
+  template:
+    metadata:
+      labels:
+        app: rwa-api
+    spec:
+      containers:
+        - name: api
+          image: rwa-api:local
+          env:
+            - name: DATABASE_URL
+              value: postgres://rwa:rwa_dev_password@postgres:5432/rwa_platform
+            - name: PORT
+              value: "3000"
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rwa-api
+  namespace: rwa
+spec:
+  selector:
+    app: rwa-api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

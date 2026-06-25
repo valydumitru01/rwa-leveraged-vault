@@ -1,0 +1,310 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="RWA Vault home">
+      <span class="brand-mark">RV</span>
+      <span>
+        <strong>RWA Vault</strong>
+        <small>Leveraged credit infrastructure</small>
+      </span>
+    </a>
+
+    <div class="system-pill" [class.offline]="!apiHealthy()">
+      <span class="pulse"></span>
+      {{ apiHealthy() ? 'Local system healthy' : 'API unavailable' }}
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">PRIVATE CREDIT · LOCAL SANDBOX</p>
+        <h1>Build exposure.<br /><em>See every step.</em></h1>
+        <p class="hero-copy">
+          A transparent control surface for opening, monitoring, and unwinding
+          tokenized real-world asset positions.
+        </p>
+      </div>
+
+      <div class="hero-metric">
+        <span>Environment</span>
+        <strong>Anvil · Chain 31337</strong>
+        <small>Mock capital. Real workflow behavior.</small>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="error-banner">
+        <span>!</span>
+        <p>{{ error() }}</p>
+        <button type="button" (click)="error.set('')">Dismiss</button>
+      </div>
+    }
+
+    <section class="workspace">
+      <aside class="control-panel">
+        <div class="section-heading">
+          <span>01</span>
+          <div>
+            <p>Position builder</p>
+            <h2>Open exposure</h2>
+          </div>
+        </div>
+
+        <div class="identity-card">
+          <div>
+            <small>Test identity</small>
+            @if (user()) {
+              <code>{{ user()!.id.slice(0, 8) }}…{{ user()!.id.slice(-6) }}</code>
+            } @else {
+              <strong>No identity yet</strong>
+            }
+          </div>
+          <button class="text-button" type="button" (click)="createUser()">
+            {{ user() ? 'Replace' : 'Create' }}
+          </button>
+        </div>
+
+        <form [formGroup]="positionForm" (ngSubmit)="createPosition()">
+          <label>
+            <span>RWA product</span>
+            <div class="asset-select">
+              <span class="asset-icon">PC</span>
+              <span>
+                <strong>Private Credit Note</strong>
+                <small>Mock issuer · USD denominated</small>
+              </span>
+            </div>
+          </label>
+
+          <label>
+            <span>Initial capital</span>
+            <div class="money-input">
+              <span>$</span>
+              <input
+                type="text"
+                inputmode="decimal"
+                formControlName="depositAmount"
+                aria-label="Initial capital"
+              />
+              <small>USDC</small>
+            </div>
+          </label>
+
+          <label>
+            <span>Target leverage</span>
+            <div class="leverage-row">
+              @for (value of [1, 1.5, 2, 2.5, 3]; track value) {
+                <button
+                  type="button"
+                  [class.active]="positionForm.controls.targetLeverage.value === value"
+                  (click)="positionForm.controls.targetLeverage.setValue(value)"
+                >
+                  {{ value }}×
+                </button>
+              }
+            </div>
+          </label>
+
+          <div class="preview">
+            <div>
+              <span>Expected exposure</span>
+              <strong>
+                {{
+                  (+positionForm.controls.depositAmount.value *
+                    positionForm.controls.targetLeverage.value)
+                    | currency: 'USD' : 'symbol' : '1.0-0'
+                }}
+              </strong>
+            </div>
+            <div>
+              <span>Expected debt</span>
+              <strong>
+                {{
+                  (+positionForm.controls.depositAmount.value *
+                    (positionForm.controls.targetLeverage.value - 1))
+                    | currency: 'USD' : 'symbol' : '1.0-0'
+                }}
+              </strong>
+            </div>
+          </div>
+
+          <button
+            class="primary-button"
+            type="submit"
+            [disabled]="positionForm.invalid || submitting() || !user()"
+          >
+            <span>{{ submitting() ? 'Opening position…' : 'Open position' }}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+      </aside>
+
+      <section class="position-panel">
+        <div class="section-heading">
+          <span>02</span>
+          <div>
+            <p>Live position</p>
+            <h2>Capital overview</h2>
+          </div>
+        </div>
+
+        @if (selectedPosition(); as position) {
+          <div class="position-header">
+            <div>
+              <span
+                class="status-badge"
+                [class.danger]="isDangerStatus(position.status)"
+              >
+                {{ statusLabel(position.status) }}
+              </span>
+              <h3>Private Credit Note</h3>
+              <code>{{ position.id }}</code>
+            </div>
+
+            <button
+              class="secondary-button"
+              type="button"
+              [disabled]="
+                position.closeRequested ||
+                position.status === 'CLOSED' ||
+                closing()
+              "
+              (click)="requestClose()"
+            >
+              {{
+                position.closeRequested
+                  ? 'Closure requested'
+                  : closing()
+                    ? 'Requesting…'
+                    : 'Request closure'
+              }}
+            </button>
+          </div>
+
+          <div class="metric-grid">
+            <article>
+              <span>Initial capital</span>
+              <strong>{{ deposit() | currency: 'USD' : 'symbol' : '1.0-2' }}</strong>
+              <small>Deposited as mock USDC</small>
+            </article>
+            <article class="featured">
+              <span>Target exposure</span>
+              <strong>
+                {{ expectedExposure() | currency: 'USD' : 'symbol' : '1.0-2' }}
+              </strong>
+              <small>{{ leverage() | number: '1.1-2' }}× leverage target</small>
+            </article>
+            <article>
+              <span>Expected debt</span>
+              <strong>
+                {{ expectedDebt() | currency: 'USD' : 'symbol' : '1.0-2' }}
+              </strong>
+              <small>Before fees and slippage</small>
+            </article>
+          </div>
+
+          <div class="progress-card">
+            <div class="progress-copy">
+              <div>
+                <span>Workflow progress</span>
+                <strong>{{ progress() | number: '1.0-0' }}%</strong>
+              </div>
+              <small>Updated automatically every three seconds</small>
+            </div>
+            <div class="progress-track">
+              <span [style.width.%]="progress()"></span>
+            </div>
+            <div class="progress-labels">
+              <span>Requested</span>
+              <span>RWA issued</span>
+              <span>Collateralized</span>
+              <span>Active</span>
+            </div>
+          </div>
+
+          <div class="timeline-section">
+            <div class="subheading">
+              <h3>Position activity</h3>
+              <span>{{ events().length }} events</span>
+            </div>
+
+            <div class="timeline">
+              @for (event of events(); track trackEvent($index, event); let last = $last) {
+                <article [class.last]="last">
+                  <div class="timeline-marker"></div>
+                  <div>
+                    <strong>{{ eventLabel(event.eventType) }}</strong>
+                    <p>{{ event.actorType.toLowerCase() }} initiated this step</p>
+                  </div>
+                  <time>{{ event.createdAt | date: 'HH:mm:ss' }}</time>
+                </article>
+              } @empty {
+                <div class="empty-inline">Waiting for the first workflow event.</div>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="empty-state">
+            <span>↗</span>
+            <h3>No position selected</h3>
+            <p>Create a test identity and open your first local RWA position.</p>
+          </div>
+        }
+      </section>
+    </section>
+
+    <section class="positions-list">
+      <div class="section-heading">
+        <span>03</span>
+        <div>
+          <p>Position ledger</p>
+          <h2>Recent activity</h2>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Position</th>
+              <th>Capital</th>
+              <th>Leverage</th>
+              <th>Status</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (position of positions(); track trackPosition($index, position)) {
+              <tr
+                [class.selected]="selectedPosition()?.id === position.id"
+                (click)="selectPosition(position)"
+              >
+                <td>
+                  <strong>Private Credit Note</strong>
+                  <code>{{ position.id.slice(0, 12) }}…</code>
+                </td>
+                <td>{{ +position.depositAmount | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                <td>{{ +position.targetLeverage | number: '1.1-2' }}×</td>
+                <td>
+                  <span class="table-status">{{ statusLabel(position.status) }}</span>
+                </td>
+                <td>{{ position.createdAt | date: 'MMM d, HH:mm' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-table">
+                  {{ loading() ? 'Loading positions…' : 'No positions created yet.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>RWA Vault · Local development environment</span>
+    <span>PostgreSQL · Anvil · Kubernetes</span>
+  </footer>
+</div>
